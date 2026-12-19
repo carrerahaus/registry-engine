@@ -12,6 +12,9 @@ procurement suppliers).
 - Bring your own storage: anything that can return an object or a byte range
   (R2, S3, a filesystem, an in-memory map) is a backend.
 
+This is the engine extracted from Latinfo's API; its development history lives in
+Latinfo's private repository.
+
 ## Why
 
 Registry datasets are large (millions of rows), change in bulk snapshots, and
