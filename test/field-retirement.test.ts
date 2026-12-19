@@ -1,0 +1,31 @@
+import {afterEach, expect, it} from 'vitest';
+import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {buildBinaryFiles} from '../src/build/binary.js';
+import {buildPagedBinary} from '../src/build/paged-binary.js';
+import {lookupId, lookupIds, lookupIdsPage, clearIndexCache} from '../src/lookup.js';
+import {publicFieldNames, type SourceConfig} from '../src/source-config.js';
+import {MemoryObjects, rows} from './paged-fixture.js';
+const source: SourceConfig={country:'xx',institution:'test',dataset:'registry',source:'retirement',baseName:'retirement',routePath:'/xx/test/registry',primaryId:{name:'id',length:8,regex:/^\d{8}$/,prefixLength:2},alternateIds:[],fieldNames:['company','private_name','status'],retiredFields:['private_name'],searchFieldIndex:0,statusFieldIndex:2,multiRecord:true};
+const dirs:string[]=[];
+afterEach(()=>{clearIndexCache();for(const dir of dirs.splice(0))rmSync(dir,{recursive:true,force:true});});
+const lines=['12345678\tCOMPANY A\tPRIVATE PERSON A\tACTIVE','12345678\tCOMPANY B\tPRIVATE PERSON B\tCANCELLED'];
+const expected=[{id:'12345678',company:'COMPANY A',status:'ACTIVE'},{id:'12345678',company:'COMPANY B',status:'CANCELLED'}];
+it.each([1,2] as const)('omits historical middle slots in prefix, single and paged reads, width %i',async width=>{
+ const dir=mkdtempSync(join(tmpdir(),'retired-fields-'));dirs.push(dir);
+ writeFileSync(join(dir,'rows.tsv'),lines.join('\n'));
+ await buildBinaryFiles(join(dir,'rows.tsv'),dir,source.baseName,{idLength:8,idRegex:/^\d{8}$/,prefixLength:2,fieldCount:3,fieldLengthBytes:width});
+ const storage={get:async(key:string,options?:{range?:{offset:number;length:number}})=>{const full=readFileSync(join(dir,key));const data=options?.range?full.subarray(options.range.offset,options.range.offset+options.range.length):full;return {arrayBuffer:async()=>data.buffer.slice(data.byteOffset,data.byteOffset+data.byteLength) as ArrayBuffer};}};
+ expect(await lookupId(storage,source,'12345678')).toEqual(expected[0]);
+ expect(await lookupIds(storage,source,'12345678')).toEqual(expected);
+ expect((await lookupIdsPage(storage,source,'12345678',{offset:1,limit:1})).records).toEqual([expected[1]]);
+ clearIndexCache();
+ expect((await lookupId(storage,{...source,retiredFields:undefined},'12345678'))?.private_name).toBe('PRIVATE PERSON A');
+});
+it.each([1,2] as const)('omits slots across paged object boundaries, width %i',async width=>{
+ const store=new MemoryObjects();await buildPagedBinary(rows(lines),store.sink,{idLength:8,idRegex:/^\d{8}$/,prefixLength:2,fieldCount:3,fieldLengthBytes:width,maxRecordsPerObject:1,maxDataBytes:512});
+ expect(await lookupIds(store,source,'12345678')).toEqual(expected);
+ expect((await lookupIdsPage(store,source,'12345678',{offset:1,limit:1})).records).toEqual([expected[1]]);
+});
+it('keeps the public contract separate from physical slots',()=>{expect(publicFieldNames(source)).toEqual(['company','status']);expect(source.fieldNames).toHaveLength(3);expect(publicFieldNames({...source,retiredFields:undefined})).toEqual(source.fieldNames);});

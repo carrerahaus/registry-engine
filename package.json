@@ -1,0 +1,64 @@
+{
+  "name": "@carrerahaus/registry-engine",
+  "version": "0.6.17",
+  "description": "Storage-agnostic binary lookup, inverted-index search and minimal perfect hashing for large business-registry datasets (TypeScript, zero runtime dependencies)",
+  "keywords": [
+    "search",
+    "inverted-index",
+    "mphf",
+    "bbhash",
+    "minimal-perfect-hash",
+    "binary-search",
+    "cloudflare-workers",
+    "r2",
+    "s3",
+    "registry",
+    "latam",
+    "typescript"
+  ],
+  "author": "Carrera Haus E.I.R.L.",
+  "license": "MIT",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/carrerahaus/registry-engine.git"
+  },
+  "homepage": "https://github.com/carrerahaus/registry-engine#readme",
+  "bugs": {
+    "url": "https://github.com/carrerahaus/registry-engine/issues"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./build": {
+      "types": "./dist/build.d.ts",
+      "default": "./dist/build.js"
+    }
+  },
+  "files": [
+    "dist",
+    "LICENSE",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc -p tsconfig.check.json",
+    "test": "vitest run",
+    "test:memory": "npm run build && node --max-old-space-size=48 --max-semi-space-size=4 tests/runtime/canonical-codec-memory.mjs && node --max-old-space-size=96 tests/runtime/bounded-sort-memory.mjs && node --max-old-space-size=48 --max-semi-space-size=4 tests/runtime/search-dictionary-memory.mjs && node --max-old-space-size=48 --max-semi-space-size=4 tests/runtime/paged-search-memory.mjs",
+    "prepublishOnly": "npm run typecheck && npm run build && npm test",
+    "test:memory:linux": "npm run test:memory && node --max-old-space-size=48 --max-semi-space-size=4 tests/runtime/paged-search-ranking-memory.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.6.0",
+    "vitest": "^3.2.4"
+  }
+}
